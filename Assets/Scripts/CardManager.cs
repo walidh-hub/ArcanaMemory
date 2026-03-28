@@ -11,13 +11,26 @@ public class CardManager : MonoBehaviour
     public List<CardBehaviour> allCards = new List<CardBehaviour>();
 
     // ── Stato interno ─────────────────────────────────────────────────────────
-    Dictionary<string, int>  cardToPairMap = new Dictionary<string, int>();
-    Dictionary<int, GameObject> pairToPrefab = new Dictionary<int, GameObject>();
-    List<CardBehaviour> activeCards = new List<CardBehaviour>();
+    Dictionary<string, int>     cardToPairMap = new Dictionary<string, int>();
+    Dictionary<int, GameObject> pairToPrefab  = new Dictionary<int, GameObject>();
+    List<CardBehaviour>         activeCards   = new List<CardBehaviour>();
 
     public IReadOnlyList<CardBehaviour> ActiveCards => activeCards;
 
     static readonly int[] cardsPerLevel = { 6, 10, 20 };
+
+    // ── Awake ─────────────────────────────────────────────────────────────────
+
+    void Awake()
+    {
+        // FIX BUG #1: fallback automatico se l'Inspector non è stato completato.
+        // Raccoglie tutti i CardBehaviour presenti in scena.
+        if (allCards == null || allCards.Count == 0)
+        {
+            allCards = new List<CardBehaviour>(FindObjectsOfType<CardBehaviour>());
+            Debug.LogWarning($"[CardManager] allCards vuoto in Inspector: trovati {allCards.Count} CardBehaviour in scena.");
+        }
+    }
 
     // ── API pubblica ──────────────────────────────────────────────────────────
 
@@ -32,12 +45,22 @@ public class CardManager : MonoBehaviour
         foreach (var card in activeCards)
             card.SetActive(true);
 
-        var shuffled = activeCards.OrderBy(_ => Random.value).ToList();
+        // FIX BUG #1: segnala in console ogni carta senza TargetName valido
+        // (oggetto disattivo al load o slot Inspector non assegnato).
+        foreach (var c in activeCards.Where(c => string.IsNullOrEmpty(c.TargetName)))
+            Debug.LogError($"[CardManager] TargetName vuoto su '{c.gameObject.name}' — assicurarsi che sia attivo all'avvio della scena.");
+
+        // FIX BUG #1: esclude carte senza TargetName dalla pair map per evitare
+        // chiavi duplicate/nulle che sovrascrivono entry valide.
+        var shuffled = activeCards
+            .Where(c => !string.IsNullOrEmpty(c.TargetName))
+            .OrderBy(_ => Random.value)
+            .ToList();
+
         cardToPairMap.Clear();
         for (int i = 0; i < shuffled.Count; i++)
         {
-            // BUG FIX: chiave sempre lowercase per combaciare con OnCardDetected
-            string key = shuffled[i].TargetName.ToLower();
+            string key = shuffled[i].TargetName;   // già lowercase da CardBehaviour
             cardToPairMap[key] = i / 2;
             Debug.Log($"[CardManager] Coppia assegnata: {key} → pair {i / 2}");
         }
@@ -53,8 +76,8 @@ public class CardManager : MonoBehaviour
 
         foreach (var card in activeCards)
         {
-            string key    = card.TargetName.ToLower();
-            int pairId    = cardToPairMap[key];
+            if (string.IsNullOrEmpty(card.TargetName)) continue;
+            int pairId = cardToPairMap[card.TargetName];
             card.AssignPrefab(pairToPrefab[pairId]);
         }
 
@@ -85,7 +108,6 @@ public class CardManager : MonoBehaviour
             }
     }
 
-    // Nasconde gli oggetti di una coppia sbagliata e resetta lo stato del turno
     public void ResetTurnOnCards(List<string> targetNames)
     {
         var namesLower = targetNames.Select(n => n.ToLower()).ToList();
@@ -94,7 +116,6 @@ public class CardManager : MonoBehaviour
                 card.ResetTurn();
     }
 
-    // Reset di tutte le carte attive (usato in caso di errore)
     public void ResetTurnOnAllCards()
     {
         foreach (var card in activeCards)

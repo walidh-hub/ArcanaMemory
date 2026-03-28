@@ -21,13 +21,19 @@ public class CardBehaviour : MonoBehaviour
 
     bool isCurrentlyTracked = false;
     bool isSelectedThisTurn = false;
+    bool isHiding           = false;   // FIX BUG #2: blocca ShowObject() durante ScaleOut
 
     // ── Setup ─────────────────────────────────────────────────────────────────
 
     void Awake()
     {
-        itb        = GetComponent<ImageTargetBehaviour>();
-        TargetName = itb.TargetName.ToLower();
+        itb = GetComponent<ImageTargetBehaviour>();
+
+        // FIX BUG #1: lettura null-safe — Vuforia potrebbe non aver ancora
+        // inizializzato TargetName se l'oggetto era disattivo al load.
+        // Il fallback definitivo è in Start().
+        if (itb != null && !string.IsNullOrEmpty(itb.TargetName))
+            TargetName = itb.TargetName.ToLower();
 
         // Anchor per l'oggetto 3D
         Transform found = transform.Find("ObjectAnchor");
@@ -40,9 +46,6 @@ public class CardBehaviour : MonoBehaviour
             anchor.localPosition = new Vector3(0, objectHeightOffset, 0);
         }
 
-        // Collider piatto sulla carta per intercettare il raycast del tap.
-        // Vuforia scala l'ImageTarget in base alla Width impostata nell'Inspector,
-        // quindi un BoxCollider 1×1×0.01 copre esattamente la carta.
         cardCollider = GetComponent<BoxCollider>();
         if (cardCollider == null)
         {
@@ -50,12 +53,16 @@ public class CardBehaviour : MonoBehaviour
             cardCollider.size   = new Vector3(1f, 0.01f, 1f);
             cardCollider.center = Vector3.zero;
         }
-        // Il collider è attivo solo quando la carta è tracciata (lo gestiamo sotto)
         cardCollider.enabled = false;
     }
 
     void Start()
     {
+        // FIX BUG #1: secondo tentativo lettura TargetName prima di sottoscrivere
+        // l'evento (necessario se Awake() è girato con l'oggetto ancora disattivo)
+        if (string.IsNullOrEmpty(TargetName) && itb != null)
+            TargetName = itb.TargetName.ToLower();
+
         itb.OnTargetStatusChanged += OnStatusChanged;
     }
 
@@ -77,13 +84,9 @@ public class CardBehaviour : MonoBehaviour
 
         cardCollider.enabled = tracked;
 
-        // NUOVO: se siamo in Reveal e la carta viene rilevata, mostra l'oggetto
-        if (tracked && !wasTracked)
-        {
-            var gc = GameController.I;
-            if (gc != null && gc.State == GameController.GameState.Reveal)
-                ShowObject();
-        }
+        // FIX BUG #2: rimosso l'auto-show durante Reveal — era ridondante
+        // (ShowAllObjects() lo gestisce già) e causava race condition con ScaleOut.
+        // ShowObject() viene chiamato esclusivamente da ShowAllObjects() e OnTapped().
 
         if (!tracked && wasTracked)
             OnCardLost();
@@ -91,18 +94,16 @@ public class CardBehaviour : MonoBehaviour
 
     void OnCardLost()
     {
-        // Se la carta è abbinata, l'oggetto rimane visibile
         if (IsMatched) return;
-        // Se è stata selezionata in questo turno, rimane visibile
         if (isSelectedThisTurn) return;
-        // Altrimenti nascondi (la carta è uscita dalla camera prima di essere tappata)
         HideObject();
     }
 
     // ── Tap ───────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Chiamato da InputHandler quando l'utente tocca questa carta.
+    /// Chiamato dal bottone UI quando l'utente tocca questa carta.
+    /// Richiede che la carta sia attualmente tracciata da Vuforia.
     /// </summary>
     public void OnTapped()
     {
@@ -110,18 +111,12 @@ public class CardBehaviour : MonoBehaviour
         if (gc == null) return;
         if (gc.State != GameController.GameState.Play) return;
 
-        // Carta già abbinata o già selezionata in questo turno: ignora
         if (IsMatched) return;
         if (isSelectedThisTurn) return;
-
-        // La carta deve essere visibile dalla camera per poter essere tappata
         if (!isCurrentlyTracked) return;
 
-        // Scopri la carta
         isSelectedThisTurn = true;
         ShowObject();
-
-        // Notifica il controller — lui conta le carte e gestisce CHECK
         gc.OnCardDetected(TargetName);
     }
 
@@ -130,9 +125,10 @@ public class CardBehaviour : MonoBehaviour
     public void SetActive(bool active)
     {
         gameObject.SetActive(active);
-        IsMatched          = false;
-        isSelectedThisTurn = false;
-        isCurrentlyTracked = false;
+        IsMatched            = false;
+        isSelectedThisTurn   = false;
+        isCurrentlyTracked   = false;
+        isHiding             = false;   // FIX BUG #2: reset al cambio di stato livello
         cardCollider.enabled = false;
         if (spawnedObject != null) { Destroy(spawnedObject); spawnedObject = null; }
     }
@@ -148,7 +144,8 @@ public class CardBehaviour : MonoBehaviour
     public void ShowObject()
     {
         if (assignedPrefab == null) return;
-        if (spawnedObject  != null) return; // già visibile
+        if (spawnedObject  != null) return;
+        if (isHiding)              return;   // FIX BUG #2: ScaleOut ancora in corso
 
         spawnedObject = Instantiate(
             assignedPrefab,
@@ -167,9 +164,10 @@ public class CardBehaviour : MonoBehaviour
 
     public void HideObject()
     {
-        if (spawnedObject == null) return;
+        if (spawnedObject == null && !isHiding) return;
         var obj = spawnedObject;
         spawnedObject = null;
+        isHiding = true;   // FIX BUG #2: blocca ShowObject() finché ScaleOut non finisce
         StartCoroutine(ScaleOut(obj));
     }
 
@@ -192,14 +190,15 @@ public class CardBehaviour : MonoBehaviour
     IEnumerator ScaleOut(GameObject obj)
     {
         float t = 0f, dur = spawnDuration * 0.6f;
-        Vector3 start = obj.transform.localScale;
+        Vector3 start = obj != null ? obj.transform.localScale : Vector3.zero;
         while (t < dur)
         {
-            if (obj == null) yield break;
+            if (obj == null) { isHiding = false; yield break; }
             t += Time.deltaTime;
             obj.transform.localScale = start * Mathf.Pow(1f - t / dur, 2f);
             yield return null;
         }
         if (obj != null) Destroy(obj);
+        isHiding = false;   // FIX BUG #2: animazione terminata, ora ShowObject() può girare
     }
 }

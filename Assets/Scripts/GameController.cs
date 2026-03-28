@@ -17,9 +17,9 @@ public class GameController : MonoBehaviour
     public CardManager cardManager;
     public UIManager   uiManager;
 
-    int   currentLevel = 0;
+    int   currentLevel   = 0;
     public int CurrentLevel => currentLevel;
-    int   pairsFound   = 0;
+    int   pairsFound     = 0;
     int   totalPairs     => pairsPerLevel[currentLevel];
     float revealDuration => revealSeconds[currentLevel];
 
@@ -30,7 +30,6 @@ public class GameController : MonoBehaviour
     void Awake()
     {
         // FIX SINGLETON: il nuovo vince sempre sul vecchio.
-        // Il vecchio è quello di Vuforia DontDestroyOnLoad con riferimenti stantii.
         if (I != null && I != this)
             Destroy(I.gameObject);
         I = this;
@@ -38,13 +37,12 @@ public class GameController : MonoBehaviour
 
     void Start()
     {
-        // Piccolo ritardo: assicura che UIManager.Awake() abbia già girato
         StartCoroutine(InitMenu());
     }
 
     IEnumerator InitMenu()
     {
-        yield return null; // aspetta un frame
+        yield return null; // aspetta un frame — UIManager.Awake() deve già essere girato
         ChangeState(GameState.Menu);
     }
 
@@ -56,7 +54,7 @@ public class GameController : MonoBehaviour
         ChangeState(GameState.Setup);
     }
 
-    public void GoToMenu()   => ChangeState(GameState.Menu);
+    public void GoToMenu()            => ChangeState(GameState.Menu);
     public void RestartCurrentLevel() => StartLevel(currentLevel);
 
     public void OnCardDetected(string targetName)
@@ -115,6 +113,9 @@ public class GameController : MonoBehaviour
             yield return null;
         }
         cardManager.HideAllObjects();
+        // FIX BUG #2: attende che la ScaleOut (≈ 0.21 s) sia completata prima di
+        // entrare in Play, così nessun oggetto ghost è visibile prima del primo tap.
+        yield return new WaitForSeconds(0.4f);
         ChangeState(GameState.Play);
     }
 
@@ -131,7 +132,7 @@ public class GameController : MonoBehaviour
         if (!cardToPair.ContainsKey(cards[0]) || !cardToPair.ContainsKey(cards[1]))
         {
             Debug.LogWarning($"[GC] Chiave mancante: {cards[0]} | {cards[1]}");
-            Debug.LogWarning($"[GC] Chiavi: {string.Join(", ", cardToPair.Keys)}");
+            Debug.LogWarning($"[GC] Chiavi valide: {string.Join(", ", cardToPair.Keys)}");
             cardManager.ResetTurnOnAllCards();
             StartCoroutine(ResolveCheck(false));
             return;
@@ -178,9 +179,9 @@ public class GameController : MonoBehaviour
     {
         var kb = UnityEngine.InputSystem.Keyboard.current;
         if (kb == null) return;
-        if (kb.f1Key.wasPressedThisFrame) StartLevel(0);
-        if (kb.f2Key.wasPressedThisFrame) StartLevel(1);
-        if (kb.f3Key.wasPressedThisFrame) StartLevel(2);
+        if (kb.f1Key.wasPressedThisFrame)     StartLevel(0);
+        if (kb.f2Key.wasPressedThisFrame)     StartLevel(1);
+        if (kb.f3Key.wasPressedThisFrame)     StartLevel(2);
         if (kb.escapeKey.wasPressedThisFrame) GoToMenu();
     }
 #endif
