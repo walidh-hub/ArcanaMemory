@@ -21,7 +21,7 @@ public class CardBehaviour : MonoBehaviour
 
     bool isCurrentlyTracked = false;
     bool isSelectedThisTurn = false;
-    bool isHiding           = false;   // FIX BUG #2: blocca ShowObject() durante ScaleOut
+    bool isHiding           = false;
 
     // ── Setup ─────────────────────────────────────────────────────────────────
 
@@ -29,13 +29,16 @@ public class CardBehaviour : MonoBehaviour
     {
         itb = GetComponent<ImageTargetBehaviour>();
 
-        // FIX BUG #1: lettura null-safe — Vuforia potrebbe non aver ancora
-        // inizializzato TargetName se l'oggetto era disattivo al load.
-        // Il fallback definitivo è in Start().
         if (itb != null && !string.IsNullOrEmpty(itb.TargetName))
+        {
             TargetName = itb.TargetName.ToLower();
+            Debug.Log($"[{Time.time:F2}] [CB] Awake: '{gameObject.name}' → TargetName='{TargetName}'");
+        }
+        else
+        {
+            Debug.LogError($"[{Time.time:F2}] [CB] WARNING: TargetName is empty on {gameObject.name} — Vuforia may not have initialised yet");
+        }
 
-        // Anchor per l'oggetto 3D
         Transform found = transform.Find("ObjectAnchor");
         if (found != null)
             anchor = found;
@@ -58,12 +61,17 @@ public class CardBehaviour : MonoBehaviour
 
     void Start()
     {
-        // FIX BUG #1: secondo tentativo lettura TargetName prima di sottoscrivere
-        // l'evento (necessario se Awake() è girato con l'oggetto ancora disattivo)
         if (string.IsNullOrEmpty(TargetName) && itb != null)
+        {
             TargetName = itb.TargetName.ToLower();
+            Debug.Log($"[{Time.time:F2}] [CB] Start fallback: '{gameObject.name}' → TargetName='{TargetName}'");
+        }
+
+        if (string.IsNullOrEmpty(TargetName))
+            Debug.LogError($"[{Time.time:F2}] [CB] WARNING: TargetName STILL empty after Start() on {gameObject.name}!");
 
         itb.OnTargetStatusChanged += OnStatusChanged;
+        Debug.Log($"[{Time.time:F2}] [CB] '{TargetName}' subscribed to OnTargetStatusChanged");
     }
 
     void OnDestroy()
@@ -84,38 +92,79 @@ public class CardBehaviour : MonoBehaviour
 
         cardCollider.enabled = tracked;
 
-        // FIX BUG #2: rimosso l'auto-show durante Reveal — era ridondante
-        // (ShowAllObjects() lo gestisce già) e causava race condition con ScaleOut.
-        // ShowObject() viene chiamato esclusivamente da ShowAllObjects() e OnTapped().
+        Debug.Log($"[{Time.time:F2}] [CB] OnStatusChanged: '{TargetName}' status={status.Status} wasTracked={wasTracked} → isTracked={tracked}");
+
+        // Update overlay
+        DebugOverlay.SetTracked(TargetName, tracked);
+
+        if (tracked && !wasTracked)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] '{TargetName}' GAINED tracking");
+            DebugOverlay.SetLastEvent($"tracking gained: {TargetName}");
+        }
 
         if (!tracked && wasTracked)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] '{TargetName}' LOST tracking → calling OnCardLost");
+            DebugOverlay.SetLastEvent($"tracking lost: {TargetName}");
             OnCardLost();
+        }
     }
 
     void OnCardLost()
     {
-        if (IsMatched) return;
-        if (isSelectedThisTurn) return;
+        if (IsMatched)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] OnCardLost('{TargetName}'): SKIP — card is matched");
+            return;
+        }
+        if (isSelectedThisTurn)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] OnCardLost('{TargetName}'): SKIP — selected this turn");
+            return;
+        }
+        Debug.Log($"[{Time.time:F2}] [CB] OnCardLost('{TargetName}'): hiding object");
         HideObject();
     }
 
     // ── Tap ───────────────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Chiamato dal bottone UI quando l'utente tocca questa carta.
-    /// Richiede che la carta sia attualmente tracciata da Vuforia.
-    /// </summary>
     public void OnTapped()
     {
         var gc = GameController.I;
-        if (gc == null) return;
-        if (gc.State != GameController.GameState.Play) return;
+        Debug.Log($"[{Time.time:F2}] [CB] OnTapped('{TargetName}') — isTracked={isCurrentlyTracked}, isSelected={isSelectedThisTurn}, isMatched={IsMatched}, state={(gc != null ? gc.State.ToString() : "GC_NULL")}");
 
-        if (IsMatched) return;
-        if (isSelectedThisTurn) return;
-        if (!isCurrentlyTracked) return;
+        if (gc == null)
+        {
+            Debug.LogWarning($"[{Time.time:F2}] [CB] OnTapped ABORT: GameController.I is NULL");
+            return;
+        }
+        if (gc.State != GameController.GameState.Play)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] OnTapped SKIP: state is {gc.State}, not Play");
+            return;
+        }
+        if (IsMatched)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] OnTapped SKIP: already matched");
+            return;
+        }
+        if (isSelectedThisTurn)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] OnTapped SKIP: already selected this turn");
+            return;
+        }
+        if (!isCurrentlyTracked)
+        {
+            Debug.LogWarning($"[{Time.time:F2}] [CB] OnTapped SKIP: '{TargetName}' NOT currently tracked by Vuforia");
+            DebugOverlay.SetLastEvent($"tap REJECTED: {TargetName} not tracked");
+            return;
+        }
 
         isSelectedThisTurn = true;
+        Debug.Log($"[{Time.time:F2}] [CB] OnTapped ACCEPTED: '{TargetName}' — showing object + notifying GC");
+        DebugOverlay.SetLastEvent($"tap accepted: {TargetName}");
+        AudioManager.I?.PlaySFX(AudioManager.I?.sfxCardFlip);
         ShowObject();
         gc.OnCardDetected(TargetName);
     }
@@ -124,28 +173,56 @@ public class CardBehaviour : MonoBehaviour
 
     public void SetActive(bool active)
     {
+        Debug.Log($"[{Time.time:F2}] [CB] SetActive({active}): '{TargetName ?? gameObject.name}'");
         gameObject.SetActive(active);
         IsMatched            = false;
         isSelectedThisTurn   = false;
         isCurrentlyTracked   = false;
-        isHiding             = false;   // FIX BUG #2: reset al cambio di stato livello
+        isHiding             = false;
         cardCollider.enabled = false;
         if (spawnedObject != null) { Destroy(spawnedObject); spawnedObject = null; }
     }
 
     public void ResetTurn()
     {
+        Debug.Log($"[{Time.time:F2}] [CB] ResetTurn: '{TargetName}'");
         isSelectedThisTurn = false;
         if (!IsMatched) HideObject();
     }
 
-    public void AssignPrefab(GameObject prefab) => assignedPrefab = prefab;
+    public void AssignPrefab(GameObject prefab)
+    {
+        assignedPrefab = prefab;
+        Debug.Log($"[{Time.time:F2}] [CB] AssignPrefab: '{TargetName}' → '{(prefab != null ? prefab.name : "NULL")}'");
+    }
 
     public void ShowObject()
     {
-        if (assignedPrefab == null) return;
-        if (spawnedObject  != null) return;
-        if (isHiding)              return;   // FIX BUG #2: ScaleOut ancora in corso
+        if (assignedPrefab == null)
+        {
+            Debug.LogWarning($"[{Time.time:F2}] [CB] ShowObject('{TargetName}'): SKIP — assignedPrefab is null");
+            return;
+        }
+        if (spawnedObject != null)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] ShowObject('{TargetName}'): SKIP — already visible");
+            return;
+        }
+        if (isHiding)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] ShowObject('{TargetName}'): SKIP — ScaleOut in progress (isHiding=true)");
+            return;
+        }
+
+        var gc = GameController.I;
+        if (gc != null && gc.State == GameController.GameState.Reveal)
+        {
+            AudioManager.I?.PlaySFX(AudioManager.I?.sfxCardReveal);
+            VFXManager.I?.PlayCardReveal(transform.position + Vector3.up * 0.05f);
+        }
+
+        Debug.Log($"[{Time.time:F2}] [CB] ShowObject: '{TargetName}' → instantiating prefab '{assignedPrefab.name}'");
+        DebugOverlay.SetLastEvent($"show: {TargetName} ({assignedPrefab.name})");
 
         spawnedObject = Instantiate(
             assignedPrefab,
@@ -164,10 +241,15 @@ public class CardBehaviour : MonoBehaviour
 
     public void HideObject()
     {
-        if (spawnedObject == null && !isHiding) return;
+        if (spawnedObject == null && !isHiding)
+        {
+            Debug.Log($"[{Time.time:F2}] [CB] HideObject('{TargetName}'): SKIP — nothing to hide");
+            return;
+        }
+        Debug.Log($"[{Time.time:F2}] [CB] HideObject: '{TargetName}' → starting ScaleOut");
         var obj = spawnedObject;
         spawnedObject = null;
-        isHiding = true;   // FIX BUG #2: blocca ShowObject() finché ScaleOut non finisce
+        isHiding = true;
         StartCoroutine(ScaleOut(obj));
     }
 
@@ -199,6 +281,6 @@ public class CardBehaviour : MonoBehaviour
             yield return null;
         }
         if (obj != null) Destroy(obj);
-        isHiding = false;   // FIX BUG #2: animazione terminata, ora ShowObject() può girare
+        isHiding = false;
     }
 }
