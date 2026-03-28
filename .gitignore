@@ -1,0 +1,40 @@
+# Unity generated
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+/Recordings/
+
+# Unity asset meta files for hidden packages
+/[Pp]ackages/*/
+
+# Build artifacts
+*.apk
+*.aab
+*.ipa
+*.exe
+*.x86
+*.x86_64
+*.dmg
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+*.symbols.zip
+
+# Visual Studio / Rider
+*.csproj
+*.sln
+*.slnx
+.vs/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python cache
+__pycache__/
+*.pyc
