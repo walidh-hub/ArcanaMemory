@@ -8,6 +8,8 @@
 /UserSettings/
 /MemoryCaptures/
 /Recordings/
+/.utmp/
+/QCAR/
 
 # Unity asset meta files for hidden packages
 /[Pp]ackages/*/
