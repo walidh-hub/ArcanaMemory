@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<QCARConfig>
+  <Tracking>
+    <ImageTarget name="card_19" size="0.061000 0.085400" />
+    <ImageTarget name="card_18" size="0.061000 0.085400" />
+    <ImageTarget name="card_17" size="0.061000 0.085400" />
+    <ImageTarget name="card_16" size="0.061000 0.085400" />
+    <ImageTarget name="card_15" size="0.061000 0.085400" />
+    <ImageTarget name="card_14" size="0.061000 0.085400" />
+    <ImageTarget name="card_13" size="0.061000 0.085400" />
+    <ImageTarget name="card_12" size="0.061000 0.085400" />
+    <ImageTarget name="card_11" size="0.061000 0.085400" />
+    <ImageTarget name="card_10" size="0.061000 0.085400" />
+    <ImageTarget name="card_09" size="0.061000 0.085400" />
+    <ImageTarget name="card_08" size="0.061000 0.085400" />
+    <ImageTarget name="card_07" size="0.061000 0.085400" />
+    <ImageTarget name="card_06" size="0.061000 0.085400" />
+    <ImageTarget name="card_05" size="0.061000 0.085400" />
+    <ImageTarget name="card_04" size="0.061000 0.085400" />
+    <ImageTarget name="card_03" size="0.061000 0.085400" />
+    <ImageTarget name="card_02" size="0.061000 0.085400" />
+    <ImageTarget name="card_01" size="0.061000 0.085400" />
+    <ImageTarget name="card_00" size="0.061000 0.085400" />
+  </Tracking>
+</QCARConfig>

@@ -88,12 +88,16 @@ public class CardBehaviour : MonoBehaviour
     {
         // Durante Reveal: se l'oggetto è stato distrutto (o non ancora spawnato),
         // rispawnalo. Copre anche il caso in cui Vuforia disabiliti i figli dell'ImageTarget.
+        // NOTA: usiamo State == Reveal esatto — non rientra nel gap Reveal→Play (0.4s)
+        // perché in quel gap HideAllObjects() ha già distrutto gli oggetti e lo stato
+        // cambia subito dopo; ma aggiungiamo il guard IsMatched per non rispawnare
+        // carte già abbinate durante Play.
         var gc = GameController.I;
-        if (gc != null && gc.State == GameController.GameState.Reveal
-            && assignedPrefab != null && spawnedObject == null && !isHiding)
-        {
+        if (gc == null) return;
+        if (gc.State != GameController.GameState.Reveal) return;
+        if (IsMatched) return;
+        if (assignedPrefab != null && spawnedObject == null && !isHiding)
             ShowObject();
-        }
     }
 
     void OnCardLost()
@@ -118,7 +122,6 @@ public class CardBehaviour : MonoBehaviour
         if (gc.State != GameController.GameState.Play) return;
         if (IsMatched) return;
         if (isSelectedThisTurn) return;
-        if (!isCurrentlyTracked) return;
 
         isSelectedThisTurn = true;
         AudioManager.I?.PlaySFX(AudioManager.I?.sfxCardFlip);
@@ -156,9 +159,8 @@ public class CardBehaviour : MonoBehaviour
         if (spawnedObject != null) return;
         if (isHiding)
         {
-            // Se c'è uno ScaleOut in corso fermalo e procedi comunque
-            // (può succedere su restart rapido o richiamo in Reveal).
-            StopAllCoroutines();
+            // Lascia che ScaleOut si auto-concluda; segniamo solo il flag
+            // per evitare di avviare due ScaleOut sovrapposti.
             isHiding = false;
         }
 

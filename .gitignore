@@ -38,3 +38,18 @@ Thumbs.db
 # Python cache
 __pycache__/
 *.pyc
+
+# Board PNG generati da generate_board.py (si rigenerano in secondi)
+board_*.png
+cards/
+
+# Claude Code session data
+.claude/
+.utmp/
+
+# VSCode workspace
+.vscode/
+
+# Vuforia package scaricato (già in Packages/)
+cards/*.unitypackage
+QCAR/

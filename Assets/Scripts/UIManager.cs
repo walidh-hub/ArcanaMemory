@@ -46,14 +46,61 @@ public class UIManager : MonoBehaviour
 
     void Awake()
     {
-        if (btnLevel1    != null) btnLevel1.onClick.AddListener(   () => { PlayClick(); GameController.I.StartLevel(0); });
-        if (btnLevel2    != null) btnLevel2.onClick.AddListener(   () => { PlayClick(); GameController.I.StartLevel(1); });
-        if (btnLevel3    != null) btnLevel3.onClick.AddListener(   () => { PlayClick(); GameController.I.StartLevel(2); });
-        if (btnReplay    != null) btnReplay.onClick.AddListener(   () => { PlayClick(); GameController.I.RestartCurrentLevel(); });
-        if (btnNextLevel != null) btnNextLevel.onClick.AddListener(OnNextLevel);
-        if (btnMenu      != null) btnMenu.onClick.AddListener(     () => { PlayClick(); GameController.I.GoToMenu(); });
-
         HideAll();
+    }
+
+    void Start()
+    {
+        // Se i riferimenti ai bottoni livello non sono assegnati nell'Inspector,
+        // li cerchiamo automaticamente tra i figli di panelMenu.
+        AutoFindLevelButtons();
+
+        // Wiring listener con null-safety su GameController.I
+        Wire(btnLevel1,    () => { PlayClick(); GameController.I?.StartLevel(0); });
+        Wire(btnLevel2,    () => { PlayClick(); GameController.I?.StartLevel(1); });
+        Wire(btnLevel3,    () => { PlayClick(); GameController.I?.StartLevel(2); });
+        Wire(btnReplay,    () => { PlayClick(); GameController.I?.RestartCurrentLevel(); });
+        Wire(btnNextLevel, OnNextLevel);
+        Wire(btnMenu,      () => { PlayClick(); GameController.I?.GoToMenu(); });
+    }
+
+    // Registra il listener rimuovendo prima eventuali duplicati runtime.
+    void Wire(Button btn, UnityEngine.Events.UnityAction action)
+    {
+        if (btn == null) return;
+        btn.onClick.RemoveAllListeners();
+        btn.onClick.AddListener(action);
+    }
+
+    // Prova a trovare i bottoni livello cercando tra i figli di panelMenu
+    // prima per testo del label TMP, poi per nome del GameObject.
+    void AutoFindLevelButtons()
+    {
+        if (panelMenu == null) return;
+        if (btnLevel1 != null && btnLevel2 != null && btnLevel3 != null) return;
+
+        foreach (var b in panelMenu.GetComponentsInChildren<Button>(true))
+        {
+            // controlla testo label
+            var lbl = b.GetComponentInChildren<TextMeshProUGUI>();
+            string txt  = lbl  != null ? lbl.text.ToLower().Trim() : "";
+            string gname = b.name.ToLower();
+
+            if (btnLevel1 == null && MatchesLevel(txt, gname, "1")) { btnLevel1 = b; continue; }
+            if (btnLevel2 == null && MatchesLevel(txt, gname, "2")) { btnLevel2 = b; continue; }
+            if (btnLevel3 == null && MatchesLevel(txt, gname, "3")) { btnLevel3 = b; continue; }
+        }
+    }
+
+    bool MatchesLevel(string labelText, string goName, string n)
+    {
+        // Matches: "1", "level 1", "livello 1", "lv1", "lv 1", "btn_level1" …
+        return labelText == n
+            || labelText.EndsWith(" " + n)
+            || goName.Contains("level" + n)
+            || goName.Contains("livello" + n)
+            || goName.Contains("lv" + n)
+            || goName.EndsWith(n);
     }
 
     // ── Helper audio ──────────────────────────────────────────────────────────
@@ -185,7 +232,9 @@ public class UIManager : MonoBehaviour
     void OnNextLevel()
     {
         PlayClick();
-        int next = GameController.I.CurrentLevel + 1;
-        if (next <= 2) GameController.I.StartLevel(next);
+        var gc = GameController.I;
+        if (gc == null) return;
+        int next = gc.CurrentLevel + 1;
+        if (next <= 2) gc.StartLevel(next);
     }
 }
