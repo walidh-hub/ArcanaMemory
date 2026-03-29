@@ -112,16 +112,16 @@ public class LogCapture : MonoBehaviour
         // ── Singletons ──
         sb.AppendLine("► SINGLETONS:");
         sb.AppendLine($"  GameController : {Check(GameController.I)}");
-        sb.AppendLine($"  CardManager    : {Check(CardManager.I)}");
         sb.AppendLine($"  AudioManager   : {Check(AudioManager.I)}");
         sb.AppendLine($"  VFXManager     : {Check(VFXManager.I)}");
         sb.AppendLine($"  LogCapture     : {Check(LogCapture.I)}");
 
         // Riferimenti interni di GameController
-        if (GameController.I != null)
+        var gc = GameController.I;
+        if (gc != null)
         {
-            sb.AppendLine($"  GC.cardManager : {Check(GameController.I.cardManager)}");
-            sb.AppendLine($"  GC.uiManager   : {Check(GameController.I.uiManager)}");
+            sb.AppendLine($"  GC.cardManager : {Check(gc.cardManager)}");
+            sb.AppendLine($"  GC.uiManager   : {Check(gc.uiManager)}");
         }
 
         // ── Vuforia ──
@@ -169,9 +169,10 @@ public class LogCapture : MonoBehaviour
         }
 
         // ── ActiveCards ──
-        if (CardManager.I != null)
+        var cm = gc?.cardManager;
+        if (cm != null)
         {
-            var active = CardManager.I.ActiveCards;
+            var active = cm.ActiveCards;
             sb.AppendLine("► ACTIVE CARDS:");
             if (active == null || active.Count == 0)
                 sb.AppendLine("  Nessuna carta attiva (normale se non è ancora iniziato un livello)");
