@@ -77,14 +77,35 @@ public class CardBehaviour : MonoBehaviour
         isCurrentlyTracked = tracked;
         cardCollider.enabled = tracked;
 
+        if (tracked && !wasTracked)
+            OnCardGained();
+
         if (!tracked && wasTracked)
             OnCardLost();
+    }
+
+    void OnCardGained()
+    {
+        // Durante Reveal: se l'oggetto è stato distrutto (o non ancora spawnato),
+        // rispawnalo. Copre anche il caso in cui Vuforia disabiliti i figli dell'ImageTarget.
+        var gc = GameController.I;
+        if (gc != null && gc.State == GameController.GameState.Reveal
+            && assignedPrefab != null && spawnedObject == null && !isHiding)
+        {
+            ShowObject();
+        }
     }
 
     void OnCardLost()
     {
         if (IsMatched) return;
         if (isSelectedThisTurn) return;
+
+        // Durante Reveal l'oggetto deve restare vivo: l'utente deve poter
+        // allontanare la camera e tornare sulla carta senza perdere l'oggetto.
+        var gc = GameController.I;
+        if (gc != null && gc.State == GameController.GameState.Reveal) return;
+
         HideObject();
     }
 
@@ -133,7 +154,13 @@ public class CardBehaviour : MonoBehaviour
     {
         if (assignedPrefab == null) return;
         if (spawnedObject != null) return;
-        if (isHiding) return;
+        if (isHiding)
+        {
+            // Se c'è uno ScaleOut in corso fermalo e procedi comunque
+            // (può succedere su restart rapido o richiamo in Reveal).
+            StopAllCoroutines();
+            isHiding = false;
+        }
 
         var gc = GameController.I;
         if (gc != null && gc.State == GameController.GameState.Reveal)
