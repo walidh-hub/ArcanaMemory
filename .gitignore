@@ -50,6 +50,19 @@ cards/
 # VSCode workspace
 .vscode/
 
-# Vuforia package scaricato (già in Packages/)
+# Vuforia package (file .tgz > 100MB, non caricabile su GitHub)
+Packages/*.tgz
 cards/*.unitypackage
 QCAR/
+
+# Asset pack di terze parti (troppo grandi, si reinstallano dall'Asset Store)
+Assets/Mega Fantasy Props Pack/
+Assets/Mega Fantasy Props Pack.meta
+Assets/SamplesResources/
+Assets/SamplesResources.meta
+Assets/TutorialInfo/
+Assets/TutorialInfo.meta
+Assets/_TerrainAutoUpgrade/
+Assets/_TerrainAutoUpgrade.meta
+Assets/_Recovery/
+Assets/_Recovery.meta
