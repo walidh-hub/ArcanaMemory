@@ -27,8 +27,8 @@ public class CardManager : MonoBehaviour
 
         if (allCards == null || allCards.Count == 0)
         {
-            allCards = new List<CardBehaviour>(FindObjectsOfType<CardBehaviour>());
-            Debug.LogWarning($"[{Time.time:F2}] [CM] allCards was empty! FindObjectsOfType found {allCards.Count} CardBehaviours");
+            allCards = new List<CardBehaviour>(FindObjectsByType<CardBehaviour>(FindObjectsSortMode.None));
+            Debug.LogWarning($"[{Time.time:F2}] [CM] allCards was empty! FindObjectsByType found {allCards.Count} CardBehaviours");
         }
 
         // Log each card found
